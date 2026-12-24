@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee soon?</title>
+<!-- the font. link tags like this just borrow it from google -->
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* my colours, saved as variables so i only change them in one place */
+  /* https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties */
+  :root { --bg: #bfe3ff; --ink: #12304f; --cup: #2270c4; color-scheme: light; }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+
+  /* flex + center = everything sits in the middle of the screen */
+  /* https://developer.mozilla.org/en-US/docs/Web/CSS/flex */
+  .screen { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 20px; padding: 16px; }
+
+  /* makes sure a screen with "hidden" on it really disappears */
+  /* https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/hidden */
+  [hidden] { display: none !important; }
+
+  body { overflow: hidden; text-align: center;
+         background: var(--bg); color: var(--ink); font: 500 18px/1.4 Fredoka, "Trebuchet MS", sans-serif; }
+
+  h1 { margin: 0; font-size: clamp(34px, 9vw, 52px); font-weight: 600; line-height: 1.05; }
+  p  { margin: 0; min-height: 1.4em; }
+  svg { width: min(74vw, 40vh, 340px); height: auto; }
+
+  /* the coffee slides up slowly instead of jumping */
+  /* https://developer.mozilla.org/en-US/docs/Web/CSS/transition */
+  #coffee { transition: transform .5s ease-out; }
+
+  .buttons { display: flex; gap: 16px; align-items: center; justify-content: center; min-height: 72px; }
+  button { font: inherit; font-weight: 600; min-width: 104px; min-height: 52px; padding: 10px 26px;
+           border: 3px solid var(--ink); border-radius: 99px; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+  #yes, #open { background: var(--cup); color: #fff; }
+  #no  { background: #fff; color: var(--ink); white-space: nowrap; }
+
+  /* gets added once the no button starts running. fixed = placed on the screen itself */
+  /* https://developer.mozilla.org/en-US/docs/Web/CSS/position */
+  #no.running { position: fixed; z-index: 2; transition: left .18s ease-out, top .18s ease-out; }
+
+  /* turns the movement off for people who have that set on their phone */
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- screen 1: the opening bit. this shows first -->
+<main class="screen" id="intro">
+  <h1>very important question....</h1>
+  <button id="open" type="button">press here</button>
+</main>
+
+<!-- screen 2: the actual question. starts hidden until the button gets tapped -->
+<main class="screen" id="page" hidden>
+
+<!-- the cup. an svg is a picture drawn with code -->
+<svg viewBox="0 0 320 270" role="img" aria-label="A blue coffee cup">
+  <!-- clipPath works like a cookie cutter, so coffee only shows inside the window -->
+  <defs><clipPath id="window"><rect x="78" y="112" width="124" height="92" rx="20"/></clipPath></defs>
+  <path d="M232 110 h18 a40 40 0 0 1 0 82 h-26" fill="none" stroke="#2270c4" stroke-width="20" stroke-linecap="round"/>
+  <path d="M46 78 H236 L224 206 Q220 242 184 242 H98 Q62 242 58 206 Z" fill="#2270c4"/>
+  <rect x="38" y="66" width="206" height="22" rx="11" fill="#5ba3ee"/>
+  <rect x="78" y="112" width="124" height="92" rx="20" fill="#f2f9ff"/>
+  <g clip-path="url(#window)">
+    <!-- starts pushed down so the cup looks nearly empty -->
+    <rect id="coffee" x="78" y="112" width="124" height="96" fill="#5b2e1c" style="transform: translateY(80px)"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round">
+    <path d="M104 48 q-14 -13 0 -25 q12 -11 2 -19"/>
+    <path d="M144 48 q-14 -13 0 -25 q12 -11 2 -19"/>
+    <path d="M184 48 q-14 -13 0 -25 q12 -11 2 -19"/>
+  </g>
+</svg>
+
+<h1 id="question">coffee with me soon?</h1>
+<p id="note" aria-live="polite">choose carefully</p>
+
+<div class="buttons" id="buttons">
+  <button id="yes" type="button">yes</button>
+  <button id="no" type="button">no</button>
+</div>
+</main>
+
+<script>
+{
+  // grabbing the bits of the page i want to change later
+  // https://developer.mozilla.org/en-US/docs/Web/API/Document/getElementById
+  const yes = document.getElementById('yes');
+  const no = document.getElementById('no');
+  const note = document.getElementById('note');
+  const coffee = document.getElementById('coffee');
+
+  // swaps the opening screen for the question
+  // https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/hidden
+  document.getElementById('open').addEventListener('click', () => {
+    document.getElementById('intro').hidden = true;
+    document.getElementById('page').hidden = false;
+  });
+
+  // what the no button says each time it escapes. add or change lines here!
+  const lines = ['no chance', 'no way', 'too slow', 'nice try', 'be serious', 'getting tired', 'last chance'];
+
+  // counts how many times no has been pressed
+  let tries = 0;
+
+  function runAway(event) {
+    // stops the tap from counting as a real press
+    // https://developer.mozilla.org/en-US/docs/Web/API/Event/preventDefault
+    event.preventDefault();
+
+    // out of lines = the no button gives up and becomes a yes
+    if (tries >= lines.length) { sayYes(); return; }
+
+    no.textContent = lines[tries];
+    tries = tries + 1;
+
+    // fill the cup a bit more each time (80px down = empty, 0 = full)
+    coffee.style.transform = `translateY(${80 - 80 * tries / lines.length}px)`;
+    note.textContent = tries === lines.length ? 'the coffee is literally ready' : 'the coffee is filling up btw';
+
+    // finds out where the button is right now, so it slides from there
+    // https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect
+    const start = no.getBoundingClientRect();
+    no.style.left = start.left + 'px';
+    no.style.top = start.top + 'px';
+    no.classList.add('running');
+
+    const y = yes.getBoundingClientRect();
+    const w = no.offsetWidth, h = no.offsetHeight;
+    let left, top, bad, goes = 0;
+
+    // keep picking random spots until one isn't on top of yes or too close to where it just was
+    do {
+      // random gives 0 to 1, so i multiply it by the space available (12px gap at the edges)
+      // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random
+      left = 12 + Math.random() * (innerWidth - w - 24);
+      top = 12 + Math.random() * (innerHeight - h - 24);
+      const onYes = left < y.right + 12 && left + w > y.left - 12 && top < y.bottom + 12 && top + h > y.top - 12;
+      const tooClose = Math.hypot(left - start.left, top - start.top) < 140;
+      bad = onYes || tooClose;
+      goes = goes + 1;
+    } while (bad && goes < 200);
+
+    // reading offsetWidth makes the browser notice the start spot first, so the slide works
+    void no.offsetWidth;
+    no.style.left = left + 'px';
+    no.style.top = top + 'px';
+  }
+
+  function sayYes() {
+    coffee.style.transform = 'translateY(0)';
+    document.getElementById('question').textContent = 'good choice';
+    note.textContent = "text me when you're free";
+    document.getElementById('buttons').remove();
+  }
+
+  yes.addEventListener('click', sayYes);
+
+  // mouse: runs when the cursor gets near. phones don't hover, so i skip touch here
+  // https://developer.mozilla.org/en-US/docs/Web/API/Element/pointerenter_event
+  no.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && tries < lines.length) runAway(e); });
+
+  // phones (and keyboards): runs on an actual tap
+  // https://developer.mozilla.org/en-US/docs/Web/API/Element/click_event
+  no.addEventListener('click', runAway);
+}
+</script>
+</body>
+</html>
